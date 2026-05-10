@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>Связь</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Manrope', sans-serif;
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .screen {
+      position: absolute;
+      inset: 0;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    .screen.active {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      position: relative;
+    }
+    .logo-container { transition: all 0.3s ease; }
+    .logo-text {
+      opacity: 0;
+      width: 0;
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      white-space: nowrap;
+    }
+    .logo-container:hover .logo-text { opacity: 1; width: 85px; }
+    .post-media img {
+      max-height: 520px;
+      width: 100%;
+      border-radius: 16px;
+      object-fit: contain;
+    }
+    .tab-btn.active { border-bottom: 2px solid #818cf8; color: white; }
+    .like-btn.liked { color: #f43f5e; }
+
+    /* Toast уведомления */
+    .toast-container {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    .toast-item {
+      background: #1e293b;
+      color: #f1f5f9;
+      padding: 1rem 1.5rem;
+      border-radius: 1rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      border-left: 4px solid #818cf8;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      animation: slideInRight 0.3s ease forwards;
+      pointer-events: auto;
+      max-width: 320px;
+    }
+    .toast-item.fade-out {
+      animation: slideOutRight 0.3s ease forwards;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideOutRight {
+      from { transform: translateX(0); opacity: 1; }
+      to { transform: translateX(120%); opacity: 0; }
+    }
+
+    .cookie-banner {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #1e1b4b;
+      color: #e2e8f0;
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      z-index: 9998;
+      border-top: 1px solid #4c1d95;
+    }
+  </style>
+</head>
+<body class="text-base">
+
+<!-- Toast контейнер -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Cookie баннер -->
+<div id="cookie-banner" class="cookie-banner hidden">
+  <p class="text-sm">Мы используем файлы cookie для улучшения работы сайта. Продолжая, вы соглашаетесь с <span onclick="showPolicyModal()" class="underline cursor-pointer">Политикой конфиденциальности</span>.</p>
+  <div class="flex gap-3">
+    <button onclick="acceptCookies()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-full text-sm font-medium">Принять</button>
+    <button onclick="declineCookies()" class="bg-zinc-700 hover:bg-zinc-600 text-white px-5 py-2 rounded-full text-sm">Отклонить</button>
+  </div>
+</div>
+
+<!-- Политика -->
+<div id="policy-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-2xl mx-4 p-8 max-h-[80vh] overflow-y-auto">
+    <h2 class="text-2xl font-bold mb-6">Политика конфиденциальности</h2>
+    <p class="text-zinc-300 leading-relaxed">Мы уважаем вашу приватность. Все данные хранятся локально в вашем браузере и не передаются третьим лицам. Вы можете в любой момент удалить аккаунт и все данные...</p>
+    <button onclick="hidePolicyModal()" class="mt-8 px-8 py-3 bg-indigo-600 rounded-3xl">Закрыть</button>
+  </div>
+</div>
+
+<!-- Условия -->
+<div id="terms-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-2xl mx-4 p-8 max-h-[80vh] overflow-y-auto">
+    <h2 class="text-2xl font-bold mb-6">Условия использования</h2>
+    <p class="text-zinc-300 leading-relaxed">Используя «Связь», вы соглашаетесь с правилами сообщества. Запрещено размещение спама, оскорблений и контента, нарушающего законодательство РФ...</p>
+    <button onclick="hideTermsModal()" class="mt-8 px-8 py-3 bg-indigo-600 rounded-3xl">Закрыть</button>
+  </div>
+</div>
+
+<!-- Модальное окно профиля -->
+<div id="profile-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+    <div class="h-36 bg-gradient-to-r from-indigo-500 to-violet-500"></div>
+    <div class="px-6 -mt-12 flex justify-between items-end">
+      <div onclick="triggerAvatarUpload()" class="cursor-pointer">
+        <div id="modal-avatar-container" class="w-24 h-24 bg-zinc-800 rounded-3xl border-4 border-zinc-900 flex items-center justify-center overflow-hidden shadow-xl">
+          <span id="modal-avatar-placeholder" class="text-6xl">😊</span>
+          <img id="modal-avatar-image" class="hidden w-full h-full object-cover">
+        </div>
+      </div>
+      <div class="flex gap-2 items-center">
+        <span id="admin-badge" class="hidden bg-red-600 text-white text-xs px-3 py-1 rounded-full font-bold">ADMIN</span>
+        <button onclick="buyPremium()" id="modal-premium-btn" class="bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-semibold px-5 py-2 rounded-3xl flex items-center gap-2 hover:scale-105 transition mb-2">
+          <i class="fa-solid fa-crown"></i> Купить Premium
+        </button>
+      </div>
+    </div>
+    <div class="px-6 pb-6 pt-12">
+      <h2 id="modal-profile-name" class="text-2xl font-semibold">Имя Фамилия</h2>
+      <p id="modal-profile-username" class="text-indigo-400 text-lg">@username</p>
+      <p id="modal-profile-info" class="text-zinc-400">Город • Возраст лет</p>
+      <p class="text-amber-400 font-bold mt-2 flex items-center gap-2"><i class="fa-solid fa-coins"></i> <span id="modal-profile-coins">0</span> связини</p>
+      <div class="mt-6">
+        <button onclick="openAddLinkModal()" class="flex items-center gap-2 text-indigo-400 hover:text-indigo-300 text-sm font-medium">
+          <i class="fa-solid fa-plus"></i> Добавить ссылку
+        </button>
+        <div id="modal-links-list" class="space-y-3 mt-4"></div>
+      </div>
+      <button onclick="closeProfileModal()" class="w-full mt-6 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-2xl text-white font-medium">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Premium модальное окно (летняя скидка 50%) -->
+<div id="premium-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-md mx-4 p-8">
+    <h2 class="text-3xl font-bold text-center mb-2">Связь Premium</h2>
+    <p class="text-center text-zinc-400 mb-1">Откройте новые возможности</p>
+    <p class="text-center text-green-400 font-bold text-sm mb-4">☀️ Летняя скидка 50%!</p>
+    <p class="text-center text-amber-400 font-semibold mb-6">Цена: <span id="premium-cost">50</span> связини / месяц</p>
+    <p class="text-center text-sm text-zinc-400 mb-6">Ваш баланс: <span id="premium-balance" class="text-white font-bold">0</span> связини</p>
+    <div class="space-y-4 mb-8">
+      <div class="flex justify-between items-center"><div>GIF-аватарка</div><div class="text-emerald-400">✓</div></div>
+      <div class="flex justify-between items-center"><div>Музыка (бета)</div><div class="text-emerald-400">✓</div></div>
+      <div class="flex justify-between items-center"><div>Без рекламы</div><div class="text-emerald-400">✓</div></div>
+    </div>
+    <button onclick="buyPremiumWithCoins()" class="w-full py-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-semibold rounded-3xl text-lg hover:scale-[1.02] transition">
+      Купить Premium
+    </button>
+    <button onclick="closePremiumModal()" class="w-full mt-3 py-4 text-zinc-400 hover:text-white transition">Отмена</button>
+  </div>
+</div>
+
+<!-- Редактор поста -->
+<div id="post-editor-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-lg mx-4 p-6">
+    <h2 class="text-2xl font-bold mb-4">Новый пост</h2>
+    <input id="post-title-input" placeholder="Заголовок (необязательно)" class="w-full px-4 py-3 mb-3 bg-zinc-800 border border-zinc-700 rounded-2xl focus:outline-none focus:border-indigo-500">
+    <textarea id="post-text-input" rows="4" placeholder="Что у вас нового?" class="w-full px-4 py-3 mb-3 bg-zinc-800 border border-zinc-700 rounded-2xl focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+    <div class="flex items-center gap-4 mb-4">
+      <button onclick="triggerPostMedia()" class="flex items-center gap-2 text-sm text-indigo-400 hover:text-indigo-300">
+        <i class="fa-solid fa-image"></i> Добавить фото / GIF
+      </button>
+      <span id="post-media-name" class="text-sm text-zinc-400"></span>
+    </div>
+    <div id="post-media-preview" class="mb-4 hidden">
+      <img id="post-media-img" class="max-h-48 rounded-2xl object-contain">
+      <button onclick="removePostMedia()" class="text-red-400 text-xs mt-2 block">Удалить</button>
+    </div>
+    <div class="flex gap-4">
+      <button onclick="publishPost()" class="flex-1 py-3 bg-indigo-600 text-white font-semibold rounded-2xl hover:bg-indigo-700 transition">Опубликовать (+1 связини)</button>
+      <button onclick="closePostEditor()" class="flex-1 py-3 bg-zinc-800 text-zinc-300 rounded-2xl hover:bg-zinc-700 transition">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- Добавление ссылки -->
+<div id="add-link-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-md mx-4 p-6">
+    <h2 class="text-2xl font-bold mb-4">Добавить ссылку</h2>
+    <input id="link-title-input" placeholder="Название (например, Telegram)" class="w-full px-4 py-3 mb-3 bg-zinc-800 border border-zinc-700 rounded-2xl focus:outline-none focus:border-indigo-500">
+    <input id="link-url-input" placeholder="URL (https://...)" class="w-full px-4 py-3 mb-6 bg-zinc-800 border border-zinc-700 rounded-2xl focus:outline-none focus:border-indigo-500">
+    <div class="flex gap-4">
+      <button onclick="saveLink()" class="flex-1 py-3 bg-indigo-600 text-white font-semibold rounded-2xl hover:bg-indigo-700 transition">Сохранить</button>
+      <button onclick="closeAddLinkModal()" class="flex-1 py-3 bg-zinc-800 text-zinc-300 rounded-2xl hover:bg-zinc-700 transition">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- Админ-панель -->
+<div id="admin-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-2xl mx-4 p-6 max-h-[80vh] overflow-y-auto">
+    <h2 class="text-2xl font-bold mb-4">⚙️ Админ-панель</h2>
+    <p class="text-zinc-400 mb-4">Управление постами (все посты в системе)</p>
+    <div id="admin-posts-list" class="space-y-3"></div>
+    <button onclick="closeAdminModal()" class="w-full mt-6 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-2xl text-white font-medium">Закрыть</button>
+  </div>
+</div>
+
+<!-- Музыка (бета) -->
+<div id="music-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] hidden">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-lg mx-4 p-6">
+    <h2 class="text-2xl font-bold mb-2">🎵 Музыка <span class="text-xs bg-indigo-600 px-2 py-0.5 rounded-full">бета</span></h2>
+    <div id="music-premium-content">
+      <div class="mb-4">
+        <input id="music-url-input" placeholder="Ссылка на аудио (mp3, ogg)" class="w-full px-4 py-3 mb-2 bg-zinc-800 border border-zinc-700 rounded-2xl focus:outline-none focus:border-indigo-500">
+        <input id="music-title-input" placeholder="Название трека" class="w-full px-4 py-3 mb-3 bg-zinc-800 border border-zinc-700 rounded-2xl focus:outline-none focus:border-indigo-500">
+        <button onclick="addMusicTrack()" class="w-full py-3 bg-indigo-600 text-white font-semibold rounded-2xl hover:bg-indigo-700 transition">Добавить трек</button>
+      </div>
+      <div id="music-playlist" class="space-y-2 max-h-48 overflow-y-auto mb-4"></div>
+      <audio id="music-player" controls class="w-full mt-2 hidden"></audio>
+    </div>
+    <div id="music-no-premium" class="hidden text-center py-4">
+      <p class="text-zinc-400 mb-4">🔒 Музыкальный раздел доступен только для Premium пользователей.</p>
+      <button onclick="closeMusicModal(); buyPremium();" class="bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-semibold px-6 py-3 rounded-2xl">Купить Premium</button>
+    </div>
+    <button onclick="closeMusicModal()" class="w-full mt-4 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-2xl text-white font-medium">Закрыть</button>
+  </div>
+</div>
+
+<!-- Регистрация -->
+<div id="reg" class="screen active flex min-h-screen bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600">
+  <div class="bg-zinc-900 w-full max-w-lg p-10 shadow-2xl flex items-center">
+    <div class="w-full max-w-md mx-auto">
+      <div class="flex items-center gap-4 mb-10">
+        <div class="w-14 h-14 bg-gradient-to-br from-indigo-500 to-violet-500 rounded-3xl flex items-center justify-center text-white text-4xl font-black">С</div>
+        <h1 class="text-4xl font-bold">Связь</h1>
+      </div>
+      <h2 class="text-3xl font-semibold mb-3">Привет!</h2>
+      <p class="text-zinc-400 mb-8 text-lg">Давай создадим твой аккаунт</p>
+      <input id="reg-name" placeholder="Имя и фамилия" class="w-full px-5 py-4 mb-4 bg-zinc-800 border border-zinc-700 rounded-3xl focus:outline-none focus:border-indigo-500">
+      <input id="reg-age" type="number" placeholder="Возраст" class="w-full px-5 py-4 mb-4 bg-zinc-800 border border-zinc-700 rounded-3xl focus:outline-none focus:border-indigo-500">
+      <select id="reg-city" class="w-full px-5 py-4 mb-4 bg-zinc-800 border border-zinc-700 rounded-3xl focus:outline-none focus:border-indigo-500">
+        <option value="">Выберите город</option>
+        <option value="Москва">Москва</option><option value="Санкт-Петербург">Санкт-Петербург</option>
+        <option value="Новосибирск">Новосибирск</option><option value="Екатеринбург">Екатеринбург</option>
+        <option value="Казань">Казань</option><option value="Нижний Новгород">Нижний Новгород</option>
+        <option value="Челябинск">Челябинск</option><option value="Самара">Самара</option>
+        <option value="Омск">Омск</option><option value="Ростов-на-Дону">Ростов-на-Дону</option>
+        <option value="Уфа">Уфа</option><option value="Красноярск">Красноярск</option>
+        <option value="Воронеж">Воронеж</option><option value="Пермь">Пермь</option>
+        <option value="Волгоград">Волгоград</option>
+      </select>
+      <input id="reg-phone" placeholder="+7 (___) ___-__-__" maxlength="16" class="w-full px-5 py-4 mb-8 bg-zinc-800 border border-zinc-700 rounded-3xl focus:outline-none focus:border-indigo-500">
+      <div class="text-xs text-zinc-400 text-center mt-6">
+        Нажимая «Создать аккаунт», вы соглашаетесь с
+        <span onclick="showPolicyModal()" class="text-indigo-400 hover:underline cursor-pointer">Политикой конфиденциальности</span> и
+        <span onclick="showTermsModal()" class="text-indigo-400 hover:underline cursor-pointer">Условиями использования</span>
+      </div>
+      <button onclick="register()" class="w-full py-4 mt-4 bg-gradient-to-r from-indigo-500 to-violet-500 text-white font-semibold text-lg rounded-3xl shadow-lg hover:shadow-xl active:scale-[0.97]">
+        Создать аккаунт
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Главная лента -->
+<div id="main" class="screen">
+  <header class="fixed top-0 left-0 right-0 bg-zinc-900 border-b border-zinc-800 z-50">
+    <div class="max-w-3xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <div onclick="show('main')" class="logo-container flex items-center gap-3 cursor-pointer flex-shrink-0">
+        <div class="w-9 h-9 bg-gradient-to-br from-indigo-500 to-violet-500 rounded-2xl flex items-center justify-center text-white font-bold text-2xl">С</div>
+        <span class="logo-text text-2xl font-bold tracking-tight">Связь</span>
+      </div>
+      <div class="flex-1 mx-4 relative">
+        <input id="search-input" type="text" placeholder="Поиск постов..." oninput="filterPosts()"
+          class="w-full bg-zinc-800 border border-zinc-700 rounded-3xl px-5 py-2 text-sm focus:outline-none focus:border-indigo-500 placeholder-zinc-400">
+        <i class="fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 text-sm"></i>
+      </div>
+      <div class="flex items-center gap-4 flex-shrink-0">
+        <button onclick="openPostEditor()" class="text-3xl text-zinc-400 hover:text-white transition">+</button>
+        <div class="relative">
+          <button onclick="toggleMenu()" class="text-3xl text-zinc-400 hover:text-white transition">⋯</button>
+          <div id="menu-dropdown" class="hidden absolute right-0 mt-3 w-48 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl py-2 text-sm z-50">
+            <button onclick="openProfileModal(); toggleMenu()" class="w-full px-5 py-3 text-left hover:bg-zinc-800 transition">Профиль</button>
+            <button onclick="openMusicModal(); toggleMenu()" class="w-full px-5 py-3 text-left hover:bg-zinc-800 transition">🎵 Музыка</button>
+            <button onclick="show('settings'); toggleMenu()" class="w-full px-5 py-3 text-left hover:bg-zinc-800 transition">Настройки</button>
+            <button id="admin-menu-btn" onclick="openAdminModal(); toggleMenu()" class="hidden w-full px-5 py-3 text-left hover:bg-zinc-800 transition text-red-400">⚙️ Админ-панель</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="pt-16 pb-24 px-6">
+    <div id="feed" class="max-w-3xl mx-auto space-y-6"></div>
+  </div>
+</div>
+
+<!-- Настройки -->
+<div id="settings" class="screen">
+  <header class="fixed top-0 left-0 right-0 bg-zinc-900 border-b border-zinc-800 z-50 px-6 h-16 flex items-center justify-between">
+    <button onclick="show('main')" class="text-3xl font-light">←</button>
+    <span class="font-semibold text-xl">Настройки</span>
+    <span></span>
+  </header>
+  <div class="pt-16 pb-24 px-6">
+    <div class="max-w-3xl mx-auto">
+      <div class="bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-800">
+        <div class="flex border-b border-zinc-800">
+          <button onclick="tab(0)" id="tab-0" class="flex-1 py-5 font-medium tab-btn active">Общие</button>
+          <button onclick="tab(1)" id="tab-1" class="flex-1 py-5 font-medium tab-btn">Конфиденциальность</button>
+          <button onclick="tab(2)" id="tab-2" class="flex-1 py-5 font-medium tab-btn">Безопасность</button>
+          <button onclick="tab(3)" id="tab-3" class="flex-1 py-5 font-medium tab-btn">Уведомления</button>
+        </div>
+        <div id="tab-content-0" class="p-8 space-y-8">
+          <div>
+            <label class="block font-medium mb-3 text-zinc-400">Размер текста</label>
+            <div class="grid grid-cols-3 gap-4">
+              <button onclick="setFont('small')" id="font-small" class="py-4 bg-zinc-800 hover:bg-zinc-700 rounded-3xl transition">Маленький</button>
+              <button onclick="setFont('medium')" id="font-medium" class="py-4 bg-zinc-800 hover:bg-zinc-700 rounded-3xl transition">Средний</button>
+              <button onclick="setFont('large')" id="font-large" class="py-4 bg-zinc-800 hover:bg-zinc-700 rounded-3xl transition">Большой</button>
+            </div>
+          </div>
+        </div>
+        <div id="tab-content-1" class="p-8 space-y-8 hidden">
+          <label class="flex items-center gap-4 cursor-pointer">
+            <input type="checkbox" id="privacy-messages" onchange="savePrivacy()" class="w-5 h-5 accent-indigo-500">
+            <span>Кто угодно может отправлять мне сообщения</span>
+          </label>
+          <label class="flex items-center gap-4 cursor-pointer">
+            <input type="checkbox" id="privacy-search" onchange="savePrivacy()" class="w-5 h-5 accent-indigo-500">
+            <span>Показывать меня в поиске</span>
+          </label>
+        </div>
+        <div id="tab-content-2" class="p-8 space-y-8 hidden">
+          <label class="flex items-center gap-4 cursor-pointer">
+            <input type="checkbox" id="security-2fa" onchange="saveSecurity()" class="w-5 h-5 accent-indigo-500">
+            <span>Двухфакторная аутентификация (демо)</span>
+          </label>
+        </div>
+        <div id="tab-content-3" class="p-8 space-y-8 hidden">
+          <label class="flex items-center gap-4 cursor-pointer">
+            <input type="checkbox" id="notif-push" onchange="saveNotifications()" class="w-5 h-5 accent-indigo-500">
+            <span>Push-уведомления</span>
+          </label>
+          <label class="flex items-center gap-4 cursor-pointer">
+            <input type="checkbox" id="notif-email" onchange="saveNotifications()" class="w-5 h-5 accent-indigo-500">
+            <span>Email-уведомления</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- Глобальные данные ----------
+  let userData = {};
+  let posts = JSON.parse(localStorage.getItem('posts') || '[]');
+  let isPremium = JSON.parse(localStorage.getItem('isPremium') || 'false');
+  let settings = JSON.parse(localStorage.getItem('appSettings') || '{}');
+  let postMediaData = null;
+  let searchQuery = '';
+  let musicPlaylist = JSON.parse(localStorage.getItem('musicPlaylist') || '[]');
+
+  // Применяем размер шрифта при загрузке
+  if (settings.fontSize) document.body.className = settings.fontSize;
+
+  // ---------- Инициализация userData ----------
+  function initUserData() {
+    if (!userData.coins && userData.coins !== 0) userData.coins = 0;
+    if (!userData.likedPosts) userData.likedPosts = [];
+    if (!userData.isAdmin) userData.isAdmin = false;
+  }
+
+  // ---------- Cookie ----------
+  function checkCookieConsent() {
+    if (!getCookie('cookies_accepted')) {
+      document.getElementById('cookie-banner').classList.remove('hidden');
+    }
+  }
+  function acceptCookies() {
+    setCookie('cookies_accepted', 'true', 365);
+    document.getElementById('cookie-banner').classList.add('hidden');
+    showToast('Спасибо! Файлы cookie приняты.');
+  }
+  function declineCookies() {
+    setCookie('cookies_accepted', 'false', 365);
+    document.getElementById('cookie-banner').classList.add('hidden');
+  }
+  function setCookie(name, value, days) {
+    const d = new Date();
+    d.setTime(d.getTime() + (days*24*60*60*1000));
+    document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/`;
+  }
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+    return null;
+  }
+
+  // ---------- Toast уведомления ----------
+  function showToast(msg) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = 'toast-item';
+    toast.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400"></i> <span>${msg}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('fade-out');
+      toast.addEventListener('animationend', () => toast.remove());
+    }, 7000);
+  }
+
+  // ---------- Модальные окна ----------
+  function showPolicyModal() { document.getElementById('policy-modal').classList.remove('hidden'); }
+  function hidePolicyModal() { document.getElementById('policy-modal').classList.add('hidden'); }
+  function showTermsModal() { document.getElementById('terms-modal').classList.remove('hidden'); }
+  function hideTermsModal() { document.getElementById('terms-modal').classList.add('hidden'); }
+  function toggleMenu() { document.getElementById('menu-dropdown').classList.toggle('hidden'); }
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const screen = document.getElementById(id);
+    if (screen) screen.classList.add('active');
+    if (id === 'main') {
+      document.getElementById('search-input').value = searchQuery;
+      renderFeed();
+    }
+    if (id === 'settings') loadSettingsUI();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Регистрация ----------
+  function register() {
+    const fullName = document.getElementById('reg-name').value.trim() || "Новый пользователь";
+    const age = document.getElementById('reg-age').value.trim() || "—";
+    const city = document.getElementById('reg-city').value || "Не указан";
+    const phone = document.getElementById('reg-phone').value.trim() || "Не указан";
+    
+    // Генерируем username
+    const username = fullName.toLowerCase()
+      .replace(/[^a-zа-яё]/g, ' ')
+      .trim()
+      .replace(/\s+/g, '_');
+
+    // Проверка на администратора
+    let isAdmin = false;
+    
+    // Админ по имени "Admin"
+    if (fullName.toLowerCase() === 'admin') {
+      isAdmin = true;
+    }
+    
+    // Админ по username @огородов_олег
+    if (username === 'огородов_олег') {
+      isAdmin = true;
+    }
+    
+    // Секретный телефон для админа
+    if (phone === '+7 (999) 999-99-99') {
+      isAdmin = true;
+    }
+
+    userData = {
+      fullName, username, age, city, phone,
+      avatar: null, cover: null, links: [],
+      coins: isAdmin ? 9999 : 0,
+      likedPosts: [], 
+      isAdmin: isAdmin
+    };
+
+    if (isAdmin) { 
+      isPremium = true; 
+      localStorage.setItem('isPremium', 'true');
+    }
+    
+    localStorage.setItem('userData', JSON.stringify(userData));
+    
+    // Показать кнопку админ-панели в меню
+    if (isAdmin) {
+      document.getElementById('admin-menu-btn').classList.remove('hidden');
+    }
+    
+    show('main');
+    checkCookieConsent();
+    
+    if (isAdmin) {
+      showToast('🎉 Добро пожаловать, администратор!');
+      showToast('Premium активирован бесплатно. 9999 связини начислены.');
+    } else {
+      showToast('Аккаунт создан!');
+    }
+  }
+
+  // ---------- Профиль ----------
+  function openProfileModal() {
+    const stored = localStorage.getItem('userData');
+    if (stored) userData = JSON.parse(stored);
+    initUserData();
+    
+    document.getElementById('modal-profile-name').textContent = userData.fullName || 'Имя Фамилия';
+    document.getElementById('modal-profile-username').textContent = '@' + (userData.username || 'username');
+    document.getElementById('modal-profile-info').textContent = `${userData.city || 'Не указан'} • ${userData.age || '—'} лет`;
+    document.getElementById('modal-profile-coins').textContent = userData.coins || 0;
+
+    const premBtn = document.getElementById('modal-premium-btn');
+    const adminBadge = document.getElementById('admin-badge');
+    
+    if (userData.isAdmin) {
+      premBtn.style.display = 'none';
+      adminBadge.classList.remove('hidden');
+      isPremium = true;
+      localStorage.setItem('isPremium', 'true');
+    } else {
+      premBtn.style.display = isPremium ? 'none' : 'flex';
+      adminBadge.classList.add('hidden');
+    }
+
+    const avatarImg = document.getElementById('modal-avatar-image');
+    const avatarPlaceholder = document.getElementById('modal-avatar-placeholder');
+    if (userData.avatar) {
+      avatarImg.src = userData.avatar;
+      avatarImg.classList.remove('hidden');
+      avatarPlaceholder.classList.add('hidden');
+    } else {
+      avatarImg.classList.add('hidden');
+      avatarPlaceholder.classList.remove('hidden');
+    }
+
+    renderModalLinks();
+    document.getElementById('profile-modal').classList.remove('hidden');
+  }
+
+  function closeProfileModal() {
+    document.getElementById('profile-modal').classList.add('hidden');
+  }
+
+  function renderModalLinks() {
+    const list = document.getElementById('modal-links-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const links = userData.links || [];
+    links.forEach((link, idx) => {
+      const div = document.createElement('div');
+      div.className = 'flex items-center justify-between bg-zinc-800 rounded-2xl px-4 py-3';
+      div.innerHTML = `
+        <a href="${link.url}" target="_blank" class="text-indigo-400 hover:underline truncate">${link.title || link.url}</a>
+        <button onclick="deleteLink(${idx})" class="text-red-400 hover:text-red-300 ml-3"><i class="fa-solid fa-trash"></i></button>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function deleteLink(idx) {
+    if (!userData.links) return;
+    userData.links.splice(idx, 1);
+    localStorage.setItem('userData', JSON.stringify(userData));
+    renderModalLinks();
+    showToast('Ссылка удалена');
+  }
+
+  function openAddLinkModal() {
+    document.getElementById('add-link-modal').classList.remove('hidden');
+    document.getElementById('link-title-input').value = '';
+    document.getElementById('link-url-input').value = '';
+  }
+  function closeAddLinkModal() { document.getElementById('add-link-modal').classList.add('hidden'); }
+  function saveLink() {
+    const title = document.getElementById('link-title-input').value.trim();
+    const url = document.getElementById('link-url-input').value.trim();
+    if (!url) { showToast('Введите URL'); return; }
+    if (!userData.links) userData.links = [];
+    userData.links.push({ title: title || url, url });
+    localStorage.setItem('userData', JSON.stringify(userData));
+    closeAddLinkModal();
+    renderModalLinks();
+    showToast('Ссылка добавлена');
+  }
+
+  function triggerAvatarUpload() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = isPremium ? 'image/*,image/gif' : 'image/*';
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const dataURL = ev.target.result;
+        document.getElementById('modal-avatar-image').src = dataURL;
+        document.getElementById('modal-avatar-image').classList.remove('hidden');
+        document.getElementById('modal-avatar-placeholder').classList.add('hidden');
+        userData.avatar = dataURL;
+        localStorage.setItem('userData', JSON.stringify(userData));
+        showToast('Аватарка обновлена');
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  }
+
+  // ---------- Premium ----------
+  function buyPremium() {
+    const stored = localStorage.getItem('userData');
+    if (stored) userData = JSON.parse(stored);
+    initUserData();
+    document.getElementById('premium-balance').textContent = userData.coins || 0;
+    document.getElementById('premium-modal').classList.remove('hidden');
+  }
+
+  function buyPremiumWithCoins() {
+    const cost = 50; // летняя скидка 50%
+    if ((userData.coins || 0) < cost) {
+      showToast(`Недостаточно связини. Нужно ${cost}, у вас ${userData.coins || 0}.`);
+      return;
+    }
+    userData.coins -= cost;
+    isPremium = true;
+    localStorage.setItem('isPremium', 'true');
+    localStorage.setItem('userData', JSON.stringify(userData));
+    closePremiumModal();
+    showToast('🎉 Premium активирован! Летняя скидка 50% применена.');
+    if (!document.getElementById('profile-modal').classList.contains('hidden')) openProfileModal();
+  }
+
+  function closePremiumModal() { document.getElementById('premium-modal').classList.add('hidden'); }
+
+  // ---------- Админ-панель ----------
+  function openAdminModal() {
+    if (!userData.isAdmin) {
+      showToast('⛔ Недостаточно прав доступа');
+      return;
+    }
+    const list = document.getElementById('admin-posts-list');
+    list.innerHTML = '';
+    posts.forEach((p, idx) => {
+      const div = document.createElement('div');
+      div.className = 'flex items-center justify-between bg-zinc-800 rounded-2xl px-4 py-3';
+      div.innerHTML = `
+        <div class="truncate mr-3">
+          <span class="font-medium">${p.authorName}</span> <span class="text-zinc-400 text-sm">@${p.authorUsername}</span>
+          <p class="text-zinc-300 text-sm truncate">${p.text || '📷 пост с медиа'}</p>
+        </div>
+        <button onclick="adminDeletePost(${idx})" class="text-red-400 hover:text-red-300"><i class="fa-solid fa-trash"></i></button>
+      `;
+      list.appendChild(div);
+    });
+    document.getElementById('admin-modal').classList.remove('hidden');
+  }
+
+  function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
+
+  function adminDeletePost(index) {
+    posts.splice(index, 1);
+    localStorage.setItem('posts', JSON.stringify(posts));
+    openAdminModal();
+    renderFeed();
+    showToast('🗑️ Пост удалён администратором');
+  }
+
+  // ---------- Музыка ----------
+  function openMusicModal() {
+    const stored = localStorage.getItem('userData');
+    if (stored) userData = JSON.parse(stored);
+    initUserData();
+    
+    const premiumContent = document.getElementById('music-premium-content');
+    const noPremium = document.getElementById('music-no-premium');
+    
+    if (isPremium || userData.isAdmin) {
+      premiumContent.classList.remove('hidden');
+      noPremium.classList.add('hidden');
+      renderMusicPlaylist();
+    } else {
+      premiumContent.classList.add('hidden');
+      noPremium.classList.remove('hidden');
+    }
+    document.getElementById('music-modal').classList.remove('hidden');
+  }
+
+  function closeMusicModal() {
+    document.getElementById('music-modal').classList.add('hidden');
+    const player = document.getElementById('music-player');
+    player.pause();
+  }
+
+  function renderMusicPlaylist() {
+    const list = document.getElementById('music-playlist');
+    list.innerHTML = '';
+    musicPlaylist.forEach((track, idx) => {
+      const div = document.createElement('div');
+      div.className = 'flex items-center justify-between bg-zinc-800 rounded-2xl px-4 py-2';
+      div.innerHTML = `
+        <div class="flex items-center gap-2 cursor-pointer" onclick="playMusic(${idx})">
+          <i class="fa-solid fa-play text-indigo-400"></i>
+          <span class="text-sm">${track.title || 'Без названия'}</span>
+        </div>
+        <button onclick="removeMusicTrack(${idx})" class="text-red-400 hover:text-red-300"><i class="fa-solid fa-trash"></i></button>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function addMusicTrack() {
+    const url = document.getElementById('music-url-input').value.trim();
+    const title = document.getElementById('music-title-input').value.trim() || 'Трек ' + (musicPlaylist.length + 1);
+    if (!url) { showToast('Введите ссылку на аудио'); return; }
+    musicPlaylist.push({ url, title });
+    localStorage.setItem('musicPlaylist', JSON.stringify(musicPlaylist));
+    document.getElementById('music-url-input').value = '';
+    document.getElementById('music-title-input').value = '';
+    renderMusicPlaylist();
+    showToast('🎵 Трек добавлен в плейлист');
+  }
+
+  function removeMusicTrack(index) {
+    musicPlaylist.splice(index, 1);
+    localStorage.setItem('musicPlaylist', JSON.stringify(musicPlaylist));
+    renderMusicPlaylist();
+    showToast('Трек удалён');
+  }
+
+  function playMusic(index) {
+    const player = document.getElementById('music-player');
+    const track = musicPlaylist[index];
+    if (!track) return;
+    player.src = track.url;
+    player.classList.remove('hidden');
+    player.play().catch(() => showToast('Не удалось воспроизвести трек'));
+  }
+
+  // ---------- Посты и лайки ----------
+  function openPostEditor() {
+    document.getElementById('post-editor-modal').classList.remove('hidden');
+    document.getElementById('post-title-input').value = '';
+    document.getElementById('post-text-input').value = '';
+    removePostMedia();
+  }
+  function closePostEditor() {
+    document.getElementById('post-editor-modal').classList.add('hidden');
+    removePostMedia();
+  }
+  function triggerPostMedia() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*,image/gif';
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        postMediaData = { type: file.type, data: ev.target.result };
+        document.getElementById('post-media-name').textContent = file.name;
+        document.getElementById('post-media-img').src = ev.target.result;
+        document.getElementById('post-media-preview').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  }
+  function removePostMedia() {
+    postMediaData = null;
+    document.getElementById('post-media-name').textContent = '';
+    document.getElementById('post-media-preview').classList.add('hidden');
+    document.getElementById('post-media-img').src = '';
+  }
+
+  function publishPost() {
+    const title = document.getElementById('post-title-input').value.trim();
+    const text = document.getElementById('post-text-input').value.trim();
+    if (!text && !postMediaData) {
+      showToast('Добавьте текст или изображение');
+      return;
+    }
+    const stored = localStorage.getItem('userData');
+    if (stored) userData = JSON.parse(stored);
+    initUserData();
+    userData.coins = (userData.coins || 0) + 1;
+    localStorage.setItem('userData', JSON.stringify(userData));
+
+    const post = {
+      id: Date.now(),
+      authorName: userData.fullName || 'Пользователь',
+      authorUsername: userData.username || 'user',
+      title: title || null,
+      text: text,
+      media: postMediaData ? { type: postMediaData.type, data: postMediaData.data } : null,
+      likes: 0
+    };
+    posts.unshift(post);
+    localStorage.setItem('posts', JSON.stringify(posts));
+    closePostEditor();
+    renderFeed();
+    showToast(`Пост опубликован! +1 связини (баланс: ${userData.coins})`);
+  }
+
+  function filterPosts() {
+    searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+    renderFeed();
+  }
+
+  function renderFeed() {
+    const feed = document.getElementById('feed');
+    if (!feed) return;
+    feed.innerHTML = '';
+
+    const stored = localStorage.getItem('userData');
+    if (stored) userData = JSON.parse(stored);
+    initUserData();
+    const likedPosts = userData.likedPosts || [];
+
+    let filteredPosts = posts;
+    if (searchQuery) {
+      filteredPosts = posts.filter(p => 
+        (p.text && p.text.toLowerCase().includes(searchQuery)) ||
+        (p.title && p.title.toLowerCase().includes(searchQuery))
+      );
+    }
+
+    if (!filteredPosts.length) {
+      feed.innerHTML = `<div class="bg-zinc-900 rounded-3xl p-14 text-center"><div class="text-8xl mb-6">📭</div><h2 class="text-3xl font-semibold mb-3">Пока пусто</h2><p class="text-zinc-400">${searchQuery ? 'Ничего не найдено' : 'Здесь будут посты'}</p></div>`;
+      return;
+    }
+
+    filteredPosts.forEach((post) => {
+      const postId = post.id;
+      const liked = likedPosts.includes(postId);
+      const div = document.createElement('div');
+      div.className = "bg-zinc-900 rounded-3xl border border-zinc-800 overflow-hidden";
+      div.innerHTML = `
+        <div class="p-5">
+          <div class="flex items-center gap-3 cursor-pointer" onclick="openProfileModal()">
+            <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-violet-500 rounded-2xl flex items-center justify-center text-white font-bold">С</div>
+            <div><div class="font-semibold">${post.authorName}</div><div class="text-xs text-zinc-500">@${post.authorUsername}</div></div>
+          </div>
+          ${post.title ? `<h3 class="mt-4 text-xl font-semibold">${post.title}</h3>` : ''}
+          <p class="mt-3 text-[17px] leading-relaxed whitespace-pre-wrap">${post.text}</p>
+          ${post.media ? `<div class="post-media mt-4"><img src="${post.media.data}" class="rounded-2xl"></div>` : ''}
+        </div>
+        <div class="border-t border-zinc-800 p-4 flex items-center gap-6 bg-zinc-950">
+          <button onclick="toggleLike(${postId})" class="flex items-center gap-2 text-xl hover:scale-110 transition like-btn ${liked ? 'liked' : ''}">
+            <i class="fa-solid fa-heart"></i> <span class="text-sm">${post.likes || 0}</span>
+          </button>
+          <button onclick="reactToPost(${postId}, '🔥')" class="hover:scale-125 transition text-xl">🔥</button>
+          <button onclick="reactToPost(${postId}, '😂')" class="hover:scale-125 transition text-xl">😂</button>
+        </div>
+      `;
+      feed.appendChild(div);
+    });
+  }
+
+  function toggleLike(postId) {
+    const stored = localStorage.getItem('userData');
+    if (stored) userData = JSON.parse(stored);
+    initUserData();
+    const likedPosts = userData.likedPosts || [];
+    const index = likedPosts.indexOf(postId);
+    const post = posts.find(p => p.id === postId);
+    if (!post) return;
+
+    if (index === -1) {
+      likedPosts.push(postId);
+      post.likes = (post.likes || 0) + 1;
+    } else {
+      likedPosts.splice(index, 1);
+      post.likes = Math.max(0, (post.likes || 1) - 1);
+    }
+
+    userData.likedPosts = likedPosts;
+    localStorage.setItem('userData', JSON.stringify(userData));
+    localStorage.setItem('posts', JSON.stringify(posts));
+    renderFeed();
+  }
+
+  function reactToPost(postId, emoji) {
+    showToast(`Реакция ${emoji} добавлена`);
+  }
+
+  // ---------- Настройки ----------
+  function tab(index) {
+    for (let i = 0; i < 4; i++) {
+      const content = document.getElementById(`tab-content-${i}`);
+      const btn = document.getElementById(`tab-${i}`);
+      if (i === index) {
+        content.classList.remove('hidden');
+        btn.classList.add('active');
+      } else {
+        content.classList.add('hidden');
+        btn.classList.remove('active');
+      }
+    }
+  }
+
+  function setFont(size) {
+    const classMap = { small: 'text-sm', medium: 'text-base', large: 'text-lg' };
+    document.body.className = classMap[size] || 'text-base';
+    settings.fontSize = classMap[size];
+    localStorage.setItem('appSettings', JSON.stringify(settings));
+    showToast('Размер текста изменён');
+  }
+
+  function loadSettingsUI() {
+    const activeClass = settings.fontSize || 'text-base';
+    ['small', 'medium', 'large'].forEach(s => {
+      const btn = document.getElementById(`font-${s}`);
+      if (btn) btn.classList.remove('bg-indigo-600');
+    });
+    if (activeClass === 'text-sm') document.getElementById('font-small')?.classList.add('bg-indigo-600');
+    if (activeClass === 'text-base') document.getElementById('font-medium')?.classList.add('bg-indigo-600');
+    if (activeClass === 'text-lg') document.getElementById('font-large')?.classList.add('bg-indigo-600');
+
+    const privacyMessages = document.getElementById('privacy-messages');
+    const privacySearch = document.getElementById('privacy-search');
+    if (privacyMessages) privacyMessages.checked = settings.privacyMessages !== false;
+    if (privacySearch) privacySearch.checked = settings.privacySearch !== false;
+
+    const security2fa = document.getElementById('security-2fa');
+    if (security2fa) security2fa.checked = settings.security2fa === true;
+
+    const notifPush = document.getElementById('notif-push');
+    const notifEmail = document.getElementById('notif-email');
+    if (notifPush) notifPush.checked = settings.notifPush !== false;
+    if (notifEmail) notifEmail.checked = settings.notifEmail === true;
+  }
+
+  function savePrivacy() {
+    settings.privacyMessages = document.getElementById('privacy-messages')?.checked;
+    settings.privacySearch = document.getElementById('privacy-search')?.checked;
+    localStorage.setItem('appSettings', JSON.stringify(settings));
+  }
+  function saveSecurity() {
+    settings.security2fa = document.getElementById('security-2fa')?.checked;
+    localStorage.setItem('appSettings', JSON.stringify(settings));
+  }
+  function saveNotifications() {
+    settings.notifPush = document.getElementById('notif-push')?.checked;
+    settings.notifEmail = document.getElementById('notif-email')?.checked;
+    localStorage.setItem('appSettings', JSON.stringify(settings));
+  }
+
+  // ---------- Старт ----------
+  (function init() {
+    const storedUser = localStorage.getItem('userData');
+    if (storedUser) {
+      userData = JSON.parse(storedUser);
+      isPremium = JSON.parse(localStorage.getItem('isPremium') || 'false');
+      posts = JSON.parse(localStorage.getItem('posts') || '[]');
+      settings = JSON.parse(localStorage.getItem('appSettings') || '{}');
+      musicPlaylist = JSON.parse(localStorage.getItem('musicPlaylist') || '[]');
+      initUserData();
+      
+      // Админ автоматически получает премиум
+      if (userData.isAdmin) {
+        isPremium = true;
+        localStorage.setItem('isPremium', 'true');
+        document.getElementById('admin-menu-btn').classList.remove('hidden');
+      }
+      
+      posts.forEach(p => { if (p.likes === undefined) p.likes = 0; });
+      if (settings.fontSize) document.body.className = settings.fontSize;
+      
+      show('main');
+      renderFeed();
+      checkCookieConsent();
+    } else {
+      show('reg');
+    }
+    
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('menu-dropdown');
+      if (menu && !menu.classList.contains('hidden') && !e.target.closest('.relative')) {
+        menu.classList.add('hidden');
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>
